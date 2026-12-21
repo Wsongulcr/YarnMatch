@@ -1,4 +1,5 @@
 import math
+import ravelry
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
@@ -188,3 +189,46 @@ def delete_yarn(
     db.delete(db_yarn)
     db.commit()
     return None
+
+@app.get(
+    "/yarns/{yarn_id}/match-patterns",
+    response_model=schemas.PatternMatchResponse,
+    tags=["Matching Ravelry"],
+)
+def match_patterns_for_yarn(
+    yarn_id: int,
+    query: str = "",
+    craft: Optional[str] = None,
+    free_only: bool = False,
+    page_size: int = 12,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.get_current_user),
+):
+    yarn = (
+        db.query(models.YarnStash)
+        .filter(models.YarnStash.id == yarn_id, models.YarnStash.user_id == current_user.id)
+        .first()
+    )
+    if not yarn:
+        raise HTTPException(status_code=404, detail="Pelote introuvable dans votre stock")
+
+    try:
+        result = ravelry.search_matching_patterns(
+            diameter_mm=yarn.diameter_mm,
+            remaining_meters=yarn.remaining_meters,
+            query=query,
+            craft=craft,
+            free_only=free_only,
+            page_size=page_size,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Erreur lors de l'appel à l'API Ravelry : {e}")
+
+    return {
+        "yarn_id": yarn.id,
+        "yarn_label": f"{yarn.brand} — {yarn.name}",
+        "diameter_mm": yarn.diameter_mm,
+        **result,
+    }

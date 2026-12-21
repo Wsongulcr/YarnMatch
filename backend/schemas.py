@@ -59,3 +59,22 @@ class YarnResponse(BaseModel):
     remaining_meters: int
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PatternResult(BaseModel):
+    ravelry_id: int
+    name: str
+    designer: str
+    photo_url: Optional[str] = None
+    ravelry_url: Optional[str] = None
+    free: bool = False
+
+
+class PatternMatchResponse(BaseModel):
+    yarn_id: int
+    yarn_label: str
+    diameter_mm: float
+    ravelry_weight: str
+    available_meters: int
+    available_yards: int
+    patterns: List[PatternResult]
